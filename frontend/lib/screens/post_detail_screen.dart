@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
+import '../widgets/video_post.dart';
 
 class PostDetailScreen extends StatefulWidget {
 
@@ -29,7 +30,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   @override
   Widget build(BuildContext context) {
 
-    bool liked = post["likes"].contains(widget.userId);
+    final likes = post["likes"] ?? [];
+    bool liked = likes.contains(widget.userId);
+
+    String url =
+        "http://127.0.0.1:5000${post["image"]?.toString() ?? ""}";
+
+    bool isVideo =
+        url.endsWith(".mp4") ||
+        url.endsWith(".mov") ||
+        url.endsWith(".webm");
 
     return Scaffold(
 
@@ -65,19 +75,18 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
 
-                /// IMAGE
+                /// IMAGE OR VIDEO
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
 
-                  child: Image.network(
-
-                    /// cache breaker for flutter web
-                    "http://127.0.0.1:5000${post["image"]}?t=${DateTime.now().millisecondsSinceEpoch}",
-
-                    height: 350,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
+                  child: isVideo
+                      ? VideoPost(url)
+                      : Image.network(
+                          "$url?t=${DateTime.now().millisecondsSinceEpoch}",
+                          height: 350,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
                 ),
 
                 const SizedBox(height: 10),
@@ -142,7 +151,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
 
                   child: Text(
-                    "${post["likes"].length} likes",
+                    "${likes.length} likes",
 
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
@@ -157,7 +166,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
 
                   child: Text(
-                    post["caption"] ?? "",
+                    post["caption"]?.toString() ?? "",
                   ),
                 ),
 

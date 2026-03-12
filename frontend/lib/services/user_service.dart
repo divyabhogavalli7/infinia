@@ -40,3 +40,15 @@ class UserService {
   }
 
 }
+static Future<List> getSuggestions(String userId) async {
+
+  final res = await http.get(
+    Uri.parse("$baseUrl/users/suggestions/$userId"),
+  );
+
+  if(res.statusCode == 200){
+    return jsonDecode(res.body);
+  }
+
+  return [];
+}

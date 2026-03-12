@@ -18,17 +18,7 @@ class HomeLayout extends StatefulWidget {
 class _HomeLayoutState extends State<HomeLayout> {
 
   int selectedIndex = 0;
-
   Map? user;
-
-  final List<Widget> pages = [
-    const HomeFeed(),
-    const ExploreScreen(),
-    const NotificationsScreen(),
-    const MessagesScreen(),
-    const BookmarksScreen(),
-    const ProfileScreen(),
-  ];
 
   @override
   void initState() {
@@ -84,6 +74,28 @@ class _HomeLayoutState extends State<HomeLayout> {
   @override
   Widget build(BuildContext context) {
 
+    if (user == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    /// create pages AFTER user loads
+    final pages = [
+
+      const HomeFeed(),
+      const ExploreScreen(),
+
+      /// pass userId to notifications
+      NotificationsScreen(userId: user!['_id']),
+
+      const MessagesScreen(),
+      const BookmarksScreen(),
+
+      /// pass userId to profile
+      ProfileScreen(userId: user!['_id']),
+    ];
+
     return Scaffold(
 
       body: Row(
@@ -118,60 +130,59 @@ class _HomeLayoutState extends State<HomeLayout> {
 
                 const Spacer(),
 
-                /// USER PROFILE AT BOTTOM
-                if (user != null)
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        selectedIndex = 5;
-                      });
-                    },
+                /// USER PROFILE
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      selectedIndex = 5;
+                    });
+                  },
 
-                    child: Row(
-                      children: [
+                  child: Row(
+                    children: [
 
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundImage: user?["profileImage"] != null
-                              ? NetworkImage(
-                                  "http://127.0.0.1:5000${user?["profileImage"]}")
-                              : null,
-                          child: user?["profileImage"] == null
-                              ? const Icon(Icons.person)
-                              : null,
-                        ),
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundImage: user?["profileImage"] != null
+                            ? NetworkImage(
+                                "http://127.0.0.1:5000${user?["profileImage"]}")
+                            : null,
+                        child: user?["profileImage"] == null
+                            ? const Icon(Icons.person)
+                            : null,
+                      ),
 
-                        const SizedBox(width: 10),
+                      const SizedBox(width: 10),
 
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
 
-                            Text(
-                              user?["name"] ?? "",
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          Text(
+                            user?["name"] ?? "",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
                             ),
+                          ),
 
-                            Text(
-                              "@${user?["username"] ?? ""}",
-                              style: const TextStyle(
-                                color: Colors.grey,
-                              ),
+                          Text(
+                            "@${user?["username"] ?? ""}",
+                            style: const TextStyle(
+                              color: Colors.grey,
                             ),
+                          ),
 
-                          ],
-                        )
-                      ],
-                    ),
-                  )
+                        ],
+                      )
+                    ],
+                  ),
+                )
 
               ],
             ),
           ),
 
-          /// RIGHT CONTENT
+          /// RIGHT SIDE CONTENT
           Expanded(
             child: pages[selectedIndex],
           )

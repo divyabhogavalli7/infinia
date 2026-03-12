@@ -1,39 +1,70 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'auth_service.dart';
+import 'package:flutter/material.dart';
+import '../services/post_service.dart';
 
-class BookmarkService {
+class BookmarksScreen extends StatefulWidget {
+  const BookmarksScreen({super.key});
 
-  static const baseUrl = "http://127.0.0.1:5000/api/bookmarks";
+  @override
+  State<BookmarksScreen> createState() => _BookmarksScreenState();
+}
 
+class _BookmarksScreenState extends State<BookmarksScreen> {
 
-  // SAVE POST
-  static Future savePost(String postId) async {
+  List posts = [];
+  bool loading = true;
 
-    final user = await AuthService.getStoredUser();
-
-    final res = await http.post(
-      Uri.parse("$baseUrl/save"),
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "userId": user["_id"],
-        "postId": postId
-      }),
-    );
-
-    return jsonDecode(res.body);
+  @override
+  void initState() {
+    super.initState();
+    loadBookmarks();
   }
 
+  Future loadBookmarks() async {
 
-  // GET SAVED POSTS
-  static Future getSavedPosts() async {
+    final data = await PostService.getSavedPosts();
 
-    final user = await AuthService.getStoredUser();
+    setState(() {
+      posts = data;
+      loading = false;
+    });
 
-    final res = await http.get(
-      Uri.parse("$baseUrl/${user["_id"]}"),
+  }
+
+  @override
+  Widget build(BuildContext context) {
+
+    if (loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Bookmarks"),
+      ),
+
+      body: GridView.builder(
+        padding: const EdgeInsets.all(10),
+
+        itemCount: posts.length,
+
+        gridDelegate:
+        const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 5,
+          mainAxisSpacing: 5,
+        ),
+
+        itemBuilder: (context, index) {
+
+          final post = posts[index];
+
+          return Image.network(
+            "http://127.0.0.1:5000${post["image"]}",
+            fit: BoxFit.cover,
+          );
+
+        },
+      ),
     );
-
-    return jsonDecode(res.body);
   }
 }

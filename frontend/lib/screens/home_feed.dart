@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/post_service.dart';
 import '../services/auth_service.dart';
+import '../widgets/story_row.dart';
+import '../widgets/video_post.dart';
 
 class HomeFeed extends StatefulWidget {
   const HomeFeed({super.key});
@@ -13,15 +15,14 @@ class HomeFeed extends StatefulWidget {
 class _HomeFeedState extends State<HomeFeed> {
 
   List posts = [];
-  Map<String,List<String>> comments = {};
-  Map<String,TextEditingController> controllers = {};
+  Map<String, TextEditingController> controllers = {};
   List savedPosts = [];
 
   String currentUserId = "";
   Map? user;
 
   @override
-  void initState(){
+  void initState() {
     super.initState();
     loadUser();
     loadPosts();
@@ -29,8 +30,8 @@ class _HomeFeedState extends State<HomeFeed> {
 
   void loadUser() async {
     final u = await AuthService.getStoredUser();
-    if(u!=null){
-      currentUserId = u["_id"];
+    if (u != null) {
+      currentUserId = u["_id"]?.toString() ?? "";
       user = u;
     }
     setState(() {});
@@ -38,44 +39,39 @@ class _HomeFeedState extends State<HomeFeed> {
 
   /// LOAD POSTS
   void loadPosts() async {
-
     final data = await PostService.getPosts();
-
     setState(() {
       posts = List.from(data);
     });
-
   }
 
   /// CREATE POST
-  Future createPost() async{
+  Future createPost() async {
 
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
 
-    if(picked==null) return;
+    if (picked == null) return;
 
-    String caption="";
+    String caption = "";
 
     await showDialog(
       context: context,
-      builder:(context){
+      builder: (context) {
 
         TextEditingController controller = TextEditingController();
 
         return AlertDialog(
           title: const Text("Add Caption"),
-
           content: TextField(
             controller: controller,
             decoration: const InputDecoration(
-              hintText:"Write caption...",
+              hintText: "Write caption...",
             ),
           ),
-
-          actions:[
+          actions: [
             TextButton(
-              onPressed:(){
+              onPressed: () {
                 caption = controller.text;
                 Navigator.pop(context);
               },
@@ -96,61 +92,117 @@ class _HomeFeedState extends State<HomeFeed> {
   }
 
   /// LIKE POST
-  void likePost(String id) async{
+  void likePost(String id) async {
     await PostService.likePost(id, currentUserId);
     loadPosts();
   }
 
   /// DELETE POST
-  void deletePost(String id) async{
+  void deletePost(String id) async {
     await PostService.deletePost(id);
     loadPosts();
   }
 
   /// SAVE POST
-  void toggleSave(String id){
+  void toggleSave(String id) {
     setState(() {
-      if(savedPosts.contains(id)){
+      if (savedPosts.contains(id)) {
         savedPosts.remove(id);
-      }else{
+      } else {
         savedPosts.add(id);
       }
     });
   }
 
   /// ADD COMMENT
-  void addComment(String postId){
+  void addComment(String postId) async {
 
     String text = controllers[postId]!.text;
 
-    if(text.isEmpty) return;
+    if (text.isEmpty) return;
 
-    comments.putIfAbsent(postId,()=>[]);
-    comments[postId]!.add(text);
+    await PostService.commentPost(postId, text);
 
     controllers[postId]!.clear();
 
-    setState(() {});
+    loadPosts();
   }
 
-  /// OPEN COMMENT POPUP
-  void openComments(String postId){
-    if(comments[postId]==null) return;
+  /// OPEN COMMENTS
+  void openComments(String postId) {
+
+    final post = posts.firstWhere((p) => p["_id"].toString() == postId);
+
+    final postComments = post["comments"] is List ? post["comments"] : [];
 
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text("Comments"),
         content: SizedBox(
-          width: 300,
-          child: ListView(
-            shrinkWrap: true,
-            children: comments[postId]!
-                .map((c)=>Padding(
-              padding: const EdgeInsets.only(bottom:8),
-              child: Text(c),
-            ))
-                .toList(),
+          width: 350,
+          height: 300,
+          child: ListView.builder(
+            itemCount: postComments.length,
+            itemBuilder: (context, index) {
+
+              final c = postComments[index];
+
+              String username = "User";
+              String? profile;
+              String text = "";
+
+              if (c is Map) {
+                if (c["userId"] is Map) {
+                  username = c["userId"]["username"]?.toString() ?? "User";
+                  profile = c["userId"]["profileImage"]?.toString();
+                }
+                text = c["text"]?.toString() ?? "";
+              }
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+
+                    CircleAvatar(
+                      radius: 15,
+                      backgroundImage: profile != null
+                          ? NetworkImage("http://127.0.0.1:5000$profile")
+                          : null,
+                      child: profile == null
+                          ? const Icon(Icons.person, size: 15)
+                          : null,
+                    ),
+
+                    const SizedBox(width: 10),
+
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+
+                          Text(
+                            username,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+
+                          const SizedBox(height: 2),
+
+                          Text(text),
+
+                        ],
+                      ),
+                    )
+
+                  ],
+                ),
+              );
+
+            },
           ),
         ),
       ),
@@ -165,13 +217,11 @@ class _HomeFeedState extends State<HomeFeed> {
       color: Colors.grey[100],
 
       child: Center(
-
         child: SizedBox(
-          width:600,
+          width: 600,
 
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-
             children: [
 
               /// HEADER
@@ -182,19 +232,24 @@ class _HomeFeedState extends State<HomeFeed> {
                   const Text(
                     "Home",
                     style: TextStyle(
-                        fontSize:24,
-                        fontWeight:FontWeight.bold),
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold),
                   ),
 
                   ElevatedButton(
-                    onPressed:createPost,
+                    onPressed: createPost,
                     child: const Text("Create Post"),
                   )
 
                 ],
               ),
 
-              const SizedBox(height:20),
+              const SizedBox(height: 20),
+
+              /// STORIES
+              const StoryRow(),
+
+              const SizedBox(height: 20),
 
               /// POSTS
               Expanded(
@@ -204,58 +259,74 @@ class _HomeFeedState extends State<HomeFeed> {
 
                   itemCount: posts.length,
 
-                  itemBuilder:(context,index){
+                  itemBuilder: (context, index) {
 
                     final post = posts[index];
 
-                    final isLiked =
-                        post["likes"].contains(currentUserId);
+                    final postId = post["_id"]?.toString() ?? "";
 
-                    final isSaved =
-                        savedPosts.contains(post["_id"]);
+                    final likes = post["likes"] is List ? post["likes"] : [];
+                    final comments = post["comments"] is List ? post["comments"] : [];
+
+                    final isLiked = likes.contains(currentUserId);
+                    final isSaved = savedPosts.contains(postId);
 
                     controllers.putIfAbsent(
-                        post["_id"],
-                            ()=>TextEditingController());
+                        postId,
+                            () => TextEditingController());
+
+                    final userMap = post["user"] is Map ? post["user"] : {};
+
+                    final username = userMap["username"]?.toString() ?? "";
+                    final profileImage = userMap["profileImage"]?.toString();
+                    final userId = userMap["_id"]?.toString();
+
+                    final imagePath = post["image"]?.toString() ?? "";
+                    final imageUrl = "http://127.0.0.1:5000$imagePath";
 
                     return Container(
 
-                      margin: const EdgeInsets.only(bottom:20),
+                      margin: const EdgeInsets.only(bottom: 20),
                       padding: const EdgeInsets.all(15),
 
                       decoration: BoxDecoration(
-                        color:Colors.white,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
                       ),
 
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-
                         children: [
 
-                          /// POST HEADER
+                          /// HEADER
                           GestureDetector(
-                            onTap: (){
-                              Navigator.pushNamed(context,"/profile");
+                            onTap: () {
+                              if (userId != null) {
+                                Navigator.pushNamed(
+                                  context,
+                                  "/profile",
+                                  arguments: userId,
+                                );
+                              }
                             },
                             child: Row(
                               children: [
 
                                 CircleAvatar(
-                                  radius:18,
-                                  backgroundImage: user?["profileImage"] != null
+                                  radius: 18,
+                                  backgroundImage: profileImage != null
                                       ? NetworkImage(
-                                      "http://127.0.0.1:5000${user?["profileImage"]}")
+                                      "http://127.0.0.1:5000$profileImage")
                                       : null,
-                                  child: user?["profileImage"] == null
+                                  child: profileImage == null
                                       ? const Icon(Icons.person)
                                       : null,
                                 ),
 
-                                const SizedBox(width:10),
+                                const SizedBox(width: 10),
 
                                 Text(
-                                  user?["name"] ?? "",
+                                  username,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold),
                                 ),
@@ -264,23 +335,34 @@ class _HomeFeedState extends State<HomeFeed> {
 
                                 IconButton(
                                   icon: const Icon(Icons.delete),
-                                  onPressed: ()=>deletePost(post["_id"]),
+                                  onPressed: () => deletePost(postId),
                                 )
 
                               ],
                             ),
                           ),
 
-                          const SizedBox(height:15),
+                          const SizedBox(height: 15),
 
-                          /// IMAGE
-                          Image.network(
-                            Uri.encodeFull(
-                                "http://127.0.0.1:5000${post["image"]}"
-                            ),
+                          /// IMAGE / VIDEO
+                          Builder(
+                            builder: (context) {
+
+                              bool isVideo =
+                                  imageUrl.endsWith(".mp4") ||
+                                      imageUrl.endsWith(".mov") ||
+                                      imageUrl.endsWith(".webm");
+
+                              if (isVideo) {
+                                return VideoPost(imageUrl);
+                              } else {
+                                return Image.network(imageUrl);
+                              }
+
+                            },
                           ),
 
-                          /// ACTION BUTTONS
+                          /// ACTIONS
                           Row(
                             children: [
 
@@ -293,19 +375,19 @@ class _HomeFeedState extends State<HomeFeed> {
                                       ? Colors.red
                                       : Colors.black,
                                 ),
-                                onPressed:()=>likePost(post["_id"]),
+                                onPressed: () => likePost(postId),
                               ),
 
                               IconButton(
                                 icon: const Icon(Icons.chat_bubble_outline),
-                                onPressed:(){
-                                  openComments(post["_id"]);
+                                onPressed: () {
+                                  openComments(postId);
                                 },
                               ),
 
                               IconButton(
                                 icon: const Icon(Icons.send),
-                                onPressed:(){
+                                onPressed: () {
                                   ScaffoldMessenger.of(context)
                                       .showSnackBar(
                                     const SnackBar(
@@ -317,52 +399,57 @@ class _HomeFeedState extends State<HomeFeed> {
                               const Spacer(),
 
                               IconButton(
-                                icon: Icon(
-                                  isSaved
-                                      ? Icons.bookmark
-                                      : Icons.bookmark_border,
-                                ),
-                                onPressed:()=>toggleSave(post["_id"]),
-                              ),
+  icon: Icon(
+    isSaved ? Icons.bookmark : Icons.bookmark_border,
+  ),
+  onPressed: () async {
+
+    await PostService.bookmarkPost(post["_id"]);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Post saved")),
+    );
+
+  },
+)
 
                             ],
                           ),
 
                           Text(
-                            "${post["likes"].length} likes",
+                            "${likes.length} likes",
                             style: const TextStyle(
-                                fontWeight:FontWeight.bold),
+                                fontWeight: FontWeight.bold),
                           ),
 
-                          const SizedBox(height:5),
+                          const SizedBox(height: 5),
 
-                          Text(post["caption"] ?? ""),
+                          Text(post["caption"]?.toString() ?? ""),
 
-                          const SizedBox(height:10),
+                          const SizedBox(height: 10),
 
-                          if(comments[post["_id"]] != null)
-                            TextButton(
-                              onPressed: (){
-                                openComments(post["_id"]);
-                              },
-                              child: Text(
-                                  "View ${comments[post["_id"]]!.length} comments"),
-                            ),
+                          TextButton(
+                            onPressed: () {
+                              openComments(postId);
+                            },
+                            child: Text(
+                                "View ${comments.length} comments"),
+                          ),
 
                           Row(
-                            children:[
+                            children: [
 
                               Expanded(
                                 child: TextField(
-                                  controller: controllers[post["_id"]],
+                                  controller: controllers[postId],
                                   decoration: const InputDecoration(
-                                    hintText:"Add a comment...",
+                                    hintText: "Add a comment...",
                                   ),
                                 ),
                               ),
 
                               TextButton(
-                                onPressed:()=>addComment(post["_id"]),
+                                onPressed: () => addComment(postId),
                                 child: const Text("Post"),
                               )
 

@@ -33,11 +33,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (user != null) {
 
       setState(() {
-        nameController.text = user["name"] ?? "";
-        usernameController.text = user["username"] ?? "";
-        bioController.text = user["bio"] ?? "";
-        emailController.text = user["email"] ?? "";
-        profileImage = user["profileImage"] ?? "";
+        nameController.text = user["name"]?.toString() ?? "";
+        usernameController.text = user["username"]?.toString() ?? "";
+        bioController.text = user["bio"]?.toString() ?? "";
+        emailController.text = user["email"]?.toString() ?? "";
+        profileImage = user["profileImage"]?.toString() ?? "";
       });
 
     }
@@ -46,42 +46,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   /// ================= PICK IMAGE =================
   Future<void> pickImage() async {
 
-  final picker = ImagePicker();
+    final picker = ImagePicker();
 
-  final pickedFile =
-      await picker.pickImage(source: ImageSource.gallery);
+    final pickedFile =
+        await picker.pickImage(source: ImageSource.gallery);
 
-  if (pickedFile == null) return;
+    if (pickedFile == null) return;
 
-  final response =
-      await AuthService.uploadProfileImage(pickedFile);
+    final response =
+        await AuthService.uploadProfileImage(pickedFile);
 
-  if (response["user"] != null) {
+    if (response != null && response["user"] != null) {
 
-    final updatedUser = response["user"];
+      final updatedUser = response["user"];
 
-    setState(() {
-      profileImage = updatedUser["profileImage"] ?? "";
-    });
+      setState(() {
+        profileImage = updatedUser["profileImage"]?.toString() ?? "";
+      });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Profile image updated"),
-      ),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Profile image updated"),
+        ),
+      );
 
-  } else {
+    } else {
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(response["message"] ?? "Image update failed"),
-      ),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(response?["message"] ?? "Image update failed"),
+        ),
+      );
+
+    }
 
   }
-
-}
- 
 
   /// ================= SAVE PROFILE =================
   void saveProfile() async {
@@ -101,7 +100,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       isLoading = false;
     });
 
-    if (response["user"] != null) {
+    if (response != null && response["user"] != null) {
 
       if (mounted) {
         Navigator.pop(context, response["user"]);
@@ -111,7 +110,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(response["message"] ?? "Update failed"),
+          content: Text(response?["message"] ?? "Update failed"),
         ),
       );
 
@@ -246,7 +245,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                                 child: const Text(
                                   "Change Photo",
-                                  style: TextStyle(color: Colors.purple),
+                                  style: TextStyle(color: Colors.white),
                                 ),
                               ),
                             ),
@@ -321,7 +320,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   )
                                 : const Text(
                                     "Save Changes",
-                                    style: TextStyle(color: Colors.purple),
+                                    style: TextStyle(color: Colors.white),
                                   ),
                           ),
                         ),

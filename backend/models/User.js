@@ -2,65 +2,48 @@ const mongoose = require("mongoose");
 
 const UserSchema = new mongoose.Schema(
 {
-  username: { 
-    type: String, 
-    required: true 
+  username:{
+    type:String,
+    required:true
   },
 
-  email: { 
-    type: String 
+  email:String,
+  password:String,
+
+  bio:{
+    type:String,
+    default:""
   },
 
-  password: { 
-    type: String 
+  profileImage:{
+    type:String,
+    default:""
   },
 
-  bio: { 
-    type: String, 
-    default: "" 
-  },
-
-  profileImage: { 
-    type: String, 
-    default: "" 
-  },
-
-
-  // ================= FOLLOW SYSTEM =================
-
-  followers: [
+  /// FOLLOW SYSTEM
+  followers:[
     {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User"
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"User"
     }
   ],
 
-  following: [
+  following:[
     {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User"
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"User"
     }
   ],
 
-  followRequests: [
+  posts:[
     {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User"
-    }
-  ],
-
-
-  // ================= USER POSTS =================
-
-  posts: [
-    {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Post"
+      type:mongoose.Schema.Types.ObjectId,
+      ref:"Post"
     }
   ]
 
 },
-{ timestamps: true }
+{timestamps:true}
 );
 
-module.exports = mongoose.model("User", UserSchema);
+module.exports = mongoose.model("User",UserSchema);

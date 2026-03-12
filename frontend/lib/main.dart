@@ -4,6 +4,9 @@ import 'screens/signup_screen.dart';
 import 'screens/home_layout.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/bookmarks_screen.dart';
+import 'screens/explore_screen.dart'; // added
+import 'screens/notifications_screen.dart';
 void main() {
   runApp(const MyApp());
 }
@@ -24,6 +27,10 @@ class MyApp extends StatelessWidget {
         "/signup": (context) => const SignupScreen(),
         "/home": (context) => const HomeLayout(),
         "/editProfile": (context) => const EditProfileScreen(),
+        "/bookmarks": (context) => const BookmarksScreen(),
+"/notifications": (context) => NotificationsScreen(userId: ""),
+        "/explore": (context) => const ExploreScreen(), // added
+
       },
     );
   }

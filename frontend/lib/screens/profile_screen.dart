@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import '../services/post_service.dart';
 import '../services/auth_service.dart';
+import '../services/follow_service.dart';
+import '../widgets/post_view_modal.dart';
+import '../widgets/video_post.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+
+  final String userId;
+
+  const ProfileScreen({super.key, required this.userId});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -24,12 +30,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int followers = 0;
   int following = 0;
 
+  bool isFollowing = false;
+
   String currentUserId = "";
 
-  /// FOR OPENING OTHER USER PROFILE
   String openedUserId = "";
   bool isOtherUser = false;
-  bool checkedArguments = false;
 
   @override
   void initState() {
@@ -37,7 +43,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     loadProfile();
   }
 
-  /// LOAD CURRENT USER PROFILE
   Future loadProfile() async {
 
     try {
@@ -46,25 +51,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (user == null) return;
 
-      currentUserId = user["_id"];
+      currentUserId = user["_id"].toString();
 
       final userPosts =
-          await PostService.getUserPosts(currentUserId);
+          await PostService.getUserPosts(widget.userId);
 
-      if (!mounted) return;
+      if (userPosts.isEmpty) {
+        setState(() {
+          loading = false;
+        });
+        return;
+      }
+
+      final profileUser = userPosts[0]["user"];
 
       setState(() {
 
-        name = user["name"] ?? "";
-        username = user["username"] ?? "";
-        bio = user["bio"] ?? "";
-        email = user["email"] ?? "";
-        profileImage = user["profileImage"] ?? "";
+        name = profileUser["name"] ?? "";
+        username = profileUser["username"] ?? "";
+        bio = profileUser["bio"] ?? "";
+        email = profileUser["email"] ?? "";
+        profileImage = profileUser["profileImage"] ?? "";
 
-        followers = (user["followers"] ?? []).length;
-        following = (user["following"] ?? []).length;
+        followers = (profileUser["followers"] ?? []).length;
+        following = (profileUser["following"] ?? []).length;
 
         posts = userPosts;
+
+        isOtherUser = widget.userId != currentUserId;
+
+        isFollowing =
+            (profileUser["followers"] ?? []).contains(currentUserId);
 
         loading = false;
 
@@ -82,81 +99,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   }
 
-  /// LOAD OTHER USER PROFILE
-  Future loadOtherProfile(String userId) async {
-
-    try {
-
-      final userPosts =
-          await PostService.getUserPosts(userId);
-
-      if (userPosts.isEmpty) {
-
-        setState(() {
-          loading = false;
-        });
-
-        return;
-
-      }
-
-      final user = userPosts[0]["user"];
-
-      setState(() {
-
-        name = user["name"] ?? "";
-        username = user["username"] ?? "";
-        bio = user["bio"] ?? "";
-        email = user["email"] ?? "";
-        profileImage = user["profileImage"] ?? "";
-
-        followers = 0;
-        following = 0;
-
-        posts = userPosts;
-
-        loading = false;
-
-      });
-
-    } catch (e) {
-
-      print("Other profile load error: $e");
-
-      setState(() {
-        loading = false;
-      });
-
-    }
-
-  }
-
   @override
   Widget build(BuildContext context) {
 
-    /// CHECK IF PROFILE OPENED FROM POST
-    if (!checkedArguments) {
-
-      final args = ModalRoute.of(context)?.settings.arguments;
-
-      if (args != null) {
-
-        openedUserId = args.toString();
-        isOtherUser = true;
-
-        loadOtherProfile(openedUserId);
-
-      }
-
-      checkedArguments = true;
-    }
-
     if (loading) {
-
       return const Center(
         child: CircularProgressIndicator(),
       );
-
     }
 
     return Padding(
@@ -208,37 +157,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     const SizedBox(height: 10),
 
-                    /// EDIT PROFILE BUTTON (ONLY FOR OWN PROFILE)
+                    /// EDIT PROFILE
                     if (!isOtherUser)
-                    ElevatedButton(
-                      onPressed: () async {
+                      ElevatedButton(
+                        onPressed: () async {
 
-                        final result = await Navigator.pushNamed(
-                          context,
-                          "/editProfile",
-                        );
+                          final result = await Navigator.pushNamed(
+                            context,
+                            "/editProfile",
+                          );
 
-                        if (result != null && result is Map) {
+                          if (result != null && result is Map) {
 
-                          final updatedUser =
-                              result as Map<String, dynamic>;
+                            final updatedUser =
+                                result as Map<String, dynamic>;
 
-                          setState(() {
+                            setState(() {
 
-                            name = updatedUser["name"] ?? "";
-                            username = updatedUser["username"] ?? "";
-                            bio = updatedUser["bio"] ?? "";
-                            email = updatedUser["email"] ?? "";
-                            profileImage =
-                                updatedUser["profileImage"] ?? "";
+                              name = updatedUser["name"] ?? "";
+                              username = updatedUser["username"] ?? "";
+                              bio = updatedUser["bio"] ?? "";
+                              email = updatedUser["email"] ?? "";
+                              profileImage =
+                                  updatedUser["profileImage"] ?? "";
 
-                          });
+                            });
 
-                        }
+                          }
 
-                      },
-                      child: const Text("Edit Profile"),
-                    ),
+                        },
+                        child: const Text("Edit Profile"),
+                      ),
+
+                    /// FOLLOW BUTTON
+                    if (isOtherUser)
+                      ElevatedButton(
+                        onPressed: () async {
+
+                          if (isFollowing) {
+
+                            await FollowService.unfollowUser(
+                              currentUserId,
+                              widget.userId,
+                            );
+
+                            setState(() {
+                              isFollowing = false;
+                              followers--;
+                            });
+
+                          } else {
+
+                            await FollowService.followUser(
+                              currentUserId,
+                              widget.userId,
+                            );
+
+                            setState(() {
+                              isFollowing = true;
+                              followers++;
+                            });
+
+                          }
+
+                        },
+                        child: Text(
+                          isFollowing ? "Unfollow" : "Follow",
+                        ),
+                      ),
 
                   ],
                 ),
@@ -322,13 +308,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 final post = posts[index];
 
-                return Image.network(
-                  "http://127.0.0.1:5000${post["image"]}",
-                  fit: BoxFit.cover,
+                String url =
+                    "http://127.0.0.1:5000${post["image"]?.toString() ?? ""}";
+
+                bool isVideo =
+                    url.endsWith(".mp4") ||
+                    url.endsWith(".mov") ||
+                    url.endsWith(".webm");
+
+                return GestureDetector(
+                  onTap: () {
+
+                    showDialog(
+                      context: context,
+                      builder: (context) => PostViewModal(post),
+                    );
+
+                  },
+
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+
+                    child: Stack(
+                      children: [
+
+                        isVideo
+                        ? Container(
+                            color: Colors.black,
+                            child: const Center(
+                              child: Icon(
+                                Icons.play_circle_fill,
+                                color: Colors.white,
+                                size: 40,
+                              ),
+                            ),
+                          )
+                        : Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                          ),
+
+                        if(isVideo)
+                        const Positioned(
+                          right: 5,
+                          top: 5,
+                          child: Icon(
+                            Icons.play_arrow,
+                            color: Colors.white,
+                          ),
+                        )
+
+                      ],
+                    ),
+                  ),
                 );
-
               },
-
             ),
           ),
 

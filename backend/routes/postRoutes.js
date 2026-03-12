@@ -3,8 +3,9 @@ const router = express.Router();
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const mongoose = require("mongoose");
+
 const Post = require("../models/Post");
+const Notification = require("../models/Notification");
 
 
 // =============================
@@ -18,20 +19,19 @@ if (!fs.existsSync(uploadPath)) {
 
 
 // =============================
-// Multer Storage Config
+// Multer Storage
 // =============================
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, uploadPath);
   },
   filename: function (req, file, cb) {
-
     const cleanName = file.originalname
       .replace(/\s+/g, "_")
       .replace(/[^\w.-]/g, "");
 
     cb(null, Date.now() + "-" + cleanName);
-  },
+  }
 });
 
 const upload = multer({ storage });
@@ -45,16 +45,17 @@ router.post("/create", upload.single("image"), async (req, res) => {
 
     const { userId, caption } = req.body;
 
-    if (!req.file) {
-      return res.status(400).json({ message: "Image is required" });
+    if (!userId) {
+      return res.status(400).json("UserId required");
     }
 
     const newPost = new Post({
-      userId: new mongoose.Types.ObjectId(userId),
+      userId,
       caption,
       image: "/uploads/" + req.file.filename,
       likes: [],
-      comments: []
+      comments: [],
+      savedBy: []
     });
 
     await newPost.save();
@@ -62,68 +63,59 @@ router.post("/create", upload.single("image"), async (req, res) => {
     res.status(201).json(newPost);
 
   } catch (error) {
-    console.error("CREATE POST ERROR:", error);
-    res.status(500).json({ message: "Failed to create post" });
+    console.log("CREATE POST ERROR:", error);
+    res.status(500).json("Failed to create post");
   }
 });
 
 
 // =============================
-// GET ALL POSTS (HOME FEED)
+// GET ALL POSTS
 // =============================
 router.get("/", async (req, res) => {
   try {
 
     const posts = await Post.find()
       .sort({ createdAt: -1 })
-      .populate({
-        path: "userId",
-        select: "username profileImage"
-      });
+      .populate("userId", "username profileImage")
+      .populate("comments.userId", "username profileImage");
 
     const formattedPosts = posts.map(post => {
       const p = post.toObject();
-
-      return {
-        ...p,
-        user: p.userId
-      };
+      return { ...p, user: p.userId };
     });
 
     res.json(formattedPosts);
 
   } catch (error) {
-    console.error("GET POSTS ERROR:", error);
-    res.status(500).json({ message: "Failed to fetch posts" });
+    console.log("GET POSTS ERROR:", error);
+    res.status(500).json("Failed to fetch posts");
   }
 });
 
 
 // =============================
-// GET POSTS BY USER (PROFILE)
+// GET POSTS BY USER
 // =============================
 router.get("/user/:id", async (req, res) => {
   try {
 
-    const posts = await Post.find({
-      userId: new mongoose.Types.ObjectId(req.params.id)
-    })
+    const posts = await Post.find({ userId: req.params.id })
       .sort({ createdAt: -1 })
-      .populate("userId", "username profileImage");
+      .populate("userId", "username profileImage")
+      .populate("comments.userId", "username profileImage");
 
-    // ===== ADDED BLOCK =====
     const formattedPosts = posts.map(post => {
       const p = post.toObject();
       p.user = p.userId;
       return p;
     });
-    // =======================
 
     res.json(formattedPosts);
 
   } catch (error) {
-    console.error("USER POSTS ERROR:", error);
-    res.status(500).json({ message: "Failed to fetch user posts" });
+    console.log("USER POSTS ERROR:", error);
+    res.status(500).json("Failed to fetch user posts");
   }
 });
 
@@ -132,6 +124,7 @@ router.get("/user/:id", async (req, res) => {
 // LIKE / UNLIKE POST
 // =============================
 router.put("/like/:id", async (req, res) => {
+
   try {
 
     const { userId } = req.body;
@@ -139,22 +132,30 @@ router.put("/like/:id", async (req, res) => {
     const post = await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json("Post not found");
     }
 
-    const alreadyLiked = post.likes.some(
-      (id) => id.toString() === userId
-    );
+    const alreadyLiked = post.likes.includes(userId);
 
     if (alreadyLiked) {
 
-      post.likes = post.likes.filter(
-        (id) => id.toString() !== userId
-      );
+      post.likes = post.likes.filter(id => id.toString() !== userId);
 
     } else {
 
-      post.likes.push(new mongoose.Types.ObjectId(userId));
+      post.likes.push(userId);
+
+      // 🔔 create notification
+      if (post.userId.toString() !== userId) {
+
+        await Notification.create({
+          userId: post.userId,
+          fromUser: userId,
+          type: "like",
+          postId: post._id
+        });
+
+      }
 
     }
 
@@ -163,9 +164,10 @@ router.put("/like/:id", async (req, res) => {
     res.json(post);
 
   } catch (error) {
-    console.error("LIKE ERROR:", error);
-    res.status(500).json({ message: "Like failed" });
+    console.log("LIKE ERROR:", error);
+    res.status(500).json("Like action failed");
   }
+
 });
 
 
@@ -173,34 +175,52 @@ router.put("/like/:id", async (req, res) => {
 // COMMENT ON POST
 // =============================
 router.post("/comment/:id", async (req, res) => {
+
   try {
 
     const { userId, text } = req.body;
 
     if (!text || text.trim() === "") {
-      return res.status(400).json({ message: "Comment cannot be empty" });
+      return res.status(400).json("Comment cannot be empty");
     }
 
     const post = await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json("Post not found");
     }
 
-    post.comments.push({
-      userId: new mongoose.Types.ObjectId(userId),
+    const comment = {
+      userId,
       text,
       createdAt: new Date()
-    });
+    };
+
+    post.comments.push(comment);
+
+    // 🔔 create notification
+    if (post.userId.toString() !== userId) {
+
+      await Notification.create({
+        userId: post.userId,
+        fromUser: userId,
+        type: "comment",
+        postId: post._id
+      });
+
+    }
 
     await post.save();
 
     res.json(post);
 
   } catch (error) {
-    console.error("COMMENT ERROR:", error);
-    res.status(500).json({ message: "Comment failed" });
+
+    console.log("COMMENT ERROR:", error);
+    res.status(500).json("Comment failed");
+
   }
+
 });
 
 
@@ -208,12 +228,13 @@ router.post("/comment/:id", async (req, res) => {
 // DELETE POST
 // =============================
 router.delete("/:id", async (req, res) => {
+
   try {
 
     const post = await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json("Post not found");
     }
 
     const imagePath = path.join(__dirname, "..", post.image);
@@ -224,12 +245,78 @@ router.delete("/:id", async (req, res) => {
 
     await Post.findByIdAndDelete(req.params.id);
 
-    res.json({ message: "Post deleted successfully" });
+    res.json("Post deleted successfully");
 
   } catch (error) {
-    console.error("DELETE POST ERROR:", error);
-    res.status(500).json({ message: "Failed to delete post" });
+    console.log("DELETE ERROR:", error);
+    res.status(500).json("Delete failed");
   }
+
+});
+
+
+// =============================
+// BOOKMARK POST
+// =============================
+router.post("/bookmark/:id", async (req, res) => {
+
+  try {
+
+    const { userId } = req.body;
+
+    const post = await Post.findById(req.params.id);
+
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const saved = post.savedBy.includes(userId);
+
+    if (saved) {
+
+      post.savedBy = post.savedBy.filter(id => id.toString() !== userId);
+
+    } else {
+
+      post.savedBy.push(userId);
+
+    }
+
+    await post.save();
+
+    res.json(post);
+
+  } catch (error) {
+    console.log("BOOKMARK ERROR:", error);
+    res.status(500).json("Bookmark failed");
+  }
+
+});
+
+
+// =============================
+// GET SAVED POSTS
+// =============================
+router.get("/saved/:userId", async (req, res) => {
+
+  try {
+
+    const posts = await Post.find({ savedBy: req.params.userId })
+      .sort({ createdAt: -1 })
+      .populate("userId", "username profileImage");
+
+    const formattedPosts = posts.map(post => {
+      const p = post.toObject();
+      return { ...p, user: p.userId };
+    });
+
+    res.json(formattedPosts);
+
+  } catch (error) {
+    console.log("GET SAVED POSTS ERROR:", error);
+    res.status(500).json("Failed to fetch saved posts");
+  }
+
 });
 
 

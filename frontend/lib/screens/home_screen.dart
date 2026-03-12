@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/post_service.dart';
+import '../widgets/video_post.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,8 +14,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String username = "";
   String profileImage = "";
+  String userId = "";
 
   List posts = [];
+  List savedPosts = [];
 
   @override
   void initState() {
@@ -23,29 +26,45 @@ class _HomeScreenState extends State<HomeScreen> {
     loadPosts();
   }
 
-  /// LOAD USER FROM STORAGE
+  /// LOAD USER
   Future loadUser() async {
 
     final user = await AuthService.getStoredUser();
 
     if (user != null) {
-
       setState(() {
         username = user["username"] ?? "";
         profileImage = user["profileImage"] ?? "";
+        userId = user["_id"] ?? "";
       });
-
     }
 
   }
 
-  /// LOAD POSTS FROM DATABASE
+  /// LOAD POSTS
   Future loadPosts() async {
 
     final fetchedPosts = await PostService.getPosts();
 
     setState(() {
       posts = fetchedPosts;
+    });
+
+  }
+
+  /// TOGGLE BOOKMARK
+  void toggleBookmark(String postId) async {
+
+    await PostService.bookmarkPost(postId);
+
+    setState(() {
+
+      if(savedPosts.contains(postId)){
+        savedPosts.remove(postId);
+      }else{
+        savedPosts.add(postId);
+      }
+
     });
 
   }
@@ -80,16 +99,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 sidebarItem(Icons.home, "Home"),
                 sidebarItem(Icons.explore, "Explore"),
-                sidebarItem(Icons.notifications, "Notifications"),
                 sidebarItem(Icons.message, "Messages"),
-                sidebarItem(Icons.bookmark_border, "Bookmarks"),
+                GestureDetector(
+                  onTap: (){
+                    Navigator.pushNamed(context, "/notifications");
+                    },
+                    child: sidebarItem(Icons.notifications, "Notifications"),
+                ),
+                /// BOOKMARK PAGE
+                GestureDetector(
+                  onTap: (){
+                    Navigator.pushNamed(context,"/bookmarks");
+                  },
+                  child: sidebarItem(Icons.bookmark_border, "Bookmarks"),
+                ),
 
-                /// PROFILE NAVIGATION
+                /// PROFILE
                 GestureDetector(
                   onTap: () async {
 
                     await Navigator.pushNamed(context, "/profile");
-
                     loadUser();
 
                   },
@@ -202,6 +231,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           /// REAL POSTS
                           ...posts.map((post) {
 
+                            bool isSaved = savedPosts.contains(post["_id"]);
+
+                            String url =
+                                "http://127.0.0.1:5000${post["image"] ?? ""}";
+
+                            bool isVideo =
+                                url.endsWith(".mp4") ||
+                                url.endsWith(".mov") ||
+                                url.endsWith(".webm");
+
                             return Container(
                               padding: const EdgeInsets.all(15),
                               margin: const EdgeInsets.only(bottom: 20),
@@ -269,11 +308,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                   const SizedBox(height: 15),
 
-                                  /// POST IMAGE
+                                  /// IMAGE / VIDEO
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
-                                    child: Image.network(
-                                      "http://127.0.0.1:5000${post["image"]}",
+                                    child: isVideo
+                                        ? VideoPost(url)
+                                        : Image.network(
+                                      url,
                                       height: 300,
                                       width: double.infinity,
                                       fit: BoxFit.cover,
@@ -283,19 +324,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: 15),
 
                                   Row(
-                                    children: const [
+                                    children: [
 
-                                      Icon(Icons.favorite_border),
-                                      SizedBox(width: 15),
+                                      const Icon(Icons.favorite_border),
+                                      const SizedBox(width: 15),
 
-                                      Icon(Icons.chat_bubble_outline),
-                                      SizedBox(width: 15),
+                                      const Icon(Icons.chat_bubble_outline),
+                                      const SizedBox(width: 15),
 
-                                      Icon(Icons.send),
+                                      const Icon(Icons.send),
 
-                                      Spacer(),
+                                      const Spacer(),
 
-                                      Icon(Icons.bookmark_border),
+                                      IconButton(
+                                        icon: Icon(
+                                          isSaved
+                                              ? Icons.bookmark
+                                              : Icons.bookmark_border,
+                                        ),
+                                        onPressed: (){
+                                          toggleBookmark(post["_id"]);
+                                        },
+                                      ),
 
                                     ],
                                   ),
@@ -303,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: 10),
 
                                   Text(
-                                    "${post["likes"].length} likes",
+                                    "${post["likes"]?.length ?? 0} likes",
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),

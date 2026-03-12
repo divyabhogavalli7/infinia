@@ -36,6 +36,14 @@ app.use("/api/stories", storyRoutes);
 const bookmarkRoutes = require("./routes/bookmarkRoutes");
 app.use("/api/bookmarks", bookmarkRoutes);
 
+const commentRoutes = require("./routes/commentRoutes");
+app.use("/api/comments", commentRoutes);
+
+const followRoutes = require("./routes/followRoutes");
+app.use("/api/follow", followRoutes);
+
+const notificationRoutes = require("./routes/notificationRoutes");
+app.use("/api/notifications",notificationRoutes);
 
 // ================= DATABASE =================
 

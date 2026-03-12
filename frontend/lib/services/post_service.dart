@@ -36,7 +36,6 @@ class PostService {
       request.fields["caption"] = caption;
       request.fields["userId"] = userId;
 
-      /// Flutter Web fix
       final bytes = await image.readAsBytes();
 
       request.files.add(
@@ -72,8 +71,11 @@ class PostService {
       body: jsonEncode({"userId": userId}),
     );
 
-    return jsonDecode(res.body);
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body);
+    }
 
+    return null;
   }
 
   /// ================= DELETE POST =================
@@ -101,7 +103,6 @@ class PostService {
     }
 
     return [];
-
   }
 
   /// ================= GET USER POSTS =================
@@ -116,7 +117,57 @@ class PostService {
     }
 
     return [];
+  }
 
+  /// ================= BOOKMARK POST =================
+static Future bookmarkPost(String postId) async {
+
+  final user = await AuthService.getStoredUser();
+
+  if (user == null) {
+    print("User not found");
+    return null;
+  }
+
+  final res = await http.post(
+    Uri.parse("$baseUrl/bookmark/$postId"),
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: jsonEncode({
+      "userId": user["_id"]
+    }),
+  );
+
+  print("Bookmark response: ${res.body}");
+
+  if (res.statusCode == 200) {
+    return jsonDecode(res.body);
+  }
+
+  return null;
+}
+
+  /// ================= COMMENT POST =================
+  static Future commentPost(String postId, String text) async {
+
+    final user = await AuthService.getStoredUser();
+    if (user == null) return null;
+
+    final res = await http.post(
+      Uri.parse("$baseUrl/comment/$postId"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "userId": user["_id"],
+        "text": text
+      }),
+    );
+
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body);
+    }
+
+    return null;
   }
 
 }

@@ -24,6 +24,7 @@ const PostSchema = new mongoose.Schema(
       ref: "User"
     }
   ],
+  
 
   comments: [
     {
@@ -37,9 +38,14 @@ const PostSchema = new mongoose.Schema(
         default: Date.now
       }
     }
-  ]
+  ],
+  savedBy: [{
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "User"
+}]
 
 },
+
 { timestamps: true }
 );
 

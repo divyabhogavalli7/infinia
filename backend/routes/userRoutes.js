@@ -85,6 +85,11 @@ router.put("/follow/:id", async (req, res) => {
 
       await userToFollow.save();
       await currentUser.save();
+      await Notification.create({
+        user: targetUserId,
+        fromUser: currentUserId,
+        type: "started following you"
+      });
 
     }
 
@@ -103,7 +108,6 @@ router.put("/follow/:id", async (req, res) => {
   }
 
 });
-
 
 /// ================= UNFOLLOW USER =================
 router.put("/unfollow/:id", async (req, res) => {

@@ -1,58 +1,53 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'auth_service.dart';
 
 class StoryService {
 
-  static const String baseUrl =
-      "http://127.0.0.1:5000/api/stories";
+  static const baseUrl = "http://127.0.0.1:5000/api/stories";
 
+  /// GET STORIES
+  static Future<List> getStories() async {
 
-  // ================= CREATE STORY =================
+    final res = await http.get(Uri.parse(baseUrl));
 
-  static Future createStory(XFile image) async {
-
-    final user = await AuthService.getStoredUser();
-
-    if (user == null) {
-      throw Exception("User not logged in");
+    if(res.statusCode == 200){
+      return jsonDecode(res.body);
     }
+
+    return [];
+  }
+
+  /// CREATE STORY
+  static Future createStory(XFile image, String userId) async {
 
     var request = http.MultipartRequest(
       "POST",
       Uri.parse("$baseUrl/create"),
     );
 
-    request.fields["userId"] = user["_id"].toString();
+    request.fields["userId"] = userId;
+
+    final bytes = await image.readAsBytes();
 
     request.files.add(
-      await http.MultipartFile.fromPath(
+      http.MultipartFile.fromBytes(
         "image",
-        image.path,
+        bytes,
+        filename: image.name,
       ),
     );
 
-    var response = await request.send();
-
-    var res = await http.Response.fromStream(response);
-
-    return jsonDecode(res.body);
+    await request.send();
   }
 
+  /// DELETE STORY
+  static Future deleteStory(String id) async {
 
-  // ================= GET STORIES =================
-
-  static Future getStories() async {
-
-    final res = await http.get(
-      Uri.parse(baseUrl),
+    await http.delete(
+      Uri.parse("$baseUrl/delete/$id"),
     );
 
-    if (res.statusCode == 200) {
-      return jsonDecode(res.body);
-    }
-
-    return [];
   }
+
 }

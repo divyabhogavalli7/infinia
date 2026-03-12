@@ -1,59 +1,72 @@
 const express = require("express");
 const router = express.Router();
-const Bookmark = require("../models/Bookmark");
+const User = require("../models/User");
+const Post = require("../models/Post");
 
+/// SAVE / REMOVE BOOKMARK
+router.post("/bookmark/:postId", async (req, res) => {
 
-// ================= SAVE BOOKMARK =================
-
-router.post("/save", async (req, res) => {
   try {
 
-    const { userId, postId } = req.body;
+    const { userId } = req.body;
+    const postId = req.params.postId;
 
-    const existing = await Bookmark.findOne({
-      user: userId,
-      post: postId,
-    });
+    const user = await User.findById(userId);
 
-    if (existing) {
-      await Bookmark.deleteOne({ _id: existing._id });
-
-      return res.json({
-        message: "Bookmark removed",
-      });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
 
-    const bookmark = new Bookmark({
-      user: userId,
-      post: postId,
-    });
+    // toggle bookmark
+    if (user.bookmarks.includes(postId)) {
 
-    await bookmark.save();
+      user.bookmarks = user.bookmarks.filter(
+        id => id.toString() !== postId
+      );
 
-    res.json({
-      message: "Post saved",
-    });
+      await user.save();
 
-  } catch (err) {
-    res.status(500).json(err);
+      return res.json({ message: "Bookmark removed" });
+
+    }
+
+    user.bookmarks.push(postId);
+
+    await user.save();
+
+    res.json({ message: "Post bookmarked" });
+
+  } catch (error) {
+
+    console.log(error);
+    res.status(500).json({ message: "Server error" });
+
   }
+
 });
 
 
-// ================= GET USER BOOKMARKS =================
+/// GET BOOKMARKED POSTS
+router.get("/saved/:userId", async (req, res) => {
 
-router.get("/:userId", async (req, res) => {
   try {
 
-    const bookmarks = await Bookmark.find({
-      user: req.params.userId,
-    }).populate("post");
+    const user = await User.findById(req.params.userId)
+      .populate("bookmarks");
 
-    res.json(bookmarks);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
-  } catch (err) {
-    res.status(500).json(err);
+    res.json(user.bookmarks);
+
+  } catch (error) {
+
+    console.log(error);
+    res.status(500).json({ message: "Server error" });
+
   }
+
 });
 
 module.exports = router;
